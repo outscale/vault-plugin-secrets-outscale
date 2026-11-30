@@ -2,12 +2,15 @@ package outscalevault
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
+	"github.com/outscale/osc-sdk-go/v3/pkg/options"
 	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/osc-sdk-go/v3/pkg/profile"
 )
 
 func Factory(ctx context.Context, conf *logical.BackendConfig) (logical.Backend, error) {
@@ -102,12 +105,21 @@ func (b *backend) getClient(ctx context.Context, s logical.Storage) (*osc.Client
 		return nil, errConfigNotSet
 	}
 
-	b.client, err = osc.NewClient(&config.Profile)
+	b.client, err = b.newClient(&config.Profile)
 	if err != nil {
 		return nil, err
 	}
 
 	return b.client, nil
+}
+
+func (b *backend) newClient(config *profile.Profile) (*osc.Client, error) {
+	client, err := osc.NewClient(config, options.WithLogging(&apiLogger{logger: b.Logger()}), options.WithUseragent("vault-outscale/"+Version))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create API client: %w", err)
+	}
+
+	return client, nil
 }
 
 func (b *backend) setClient(client *osc.Client) {

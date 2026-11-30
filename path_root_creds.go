@@ -149,7 +149,7 @@ func (b *backend) secretRootAccessKeyRevoke(
 
 	_, err = client.UpdateAccessKey(ctx, osc.UpdateAccessKeyRequest{
 		AccessKeyId: accessKey,
-		State:       new(string(osc.AccessKeyStateINACTIVE)),
+		State:       new(osc.AccessKeyStateINACTIVE),
 	})
 	if err != nil {
 		switch {

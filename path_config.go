@@ -23,7 +23,7 @@ type configEntry struct {
 func getConfig(ctx context.Context, s logical.Storage) (*configEntry, error) {
 	entry, err := s.Get(ctx, configStoragePath)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error reading plugin config: %w", err)
 	}
 
 	if entry == nil {
@@ -32,7 +32,7 @@ func getConfig(ctx context.Context, s logical.Storage) (*configEntry, error) {
 
 	config := new(configEntry)
 	if err := entry.DecodeJSON(config); err != nil {
-		return nil, fmt.Errorf("error reading plugin config: %w", err)
+		return nil, fmt.Errorf("error decoding plugin config: %w", err)
 	}
 
 	return config, nil
@@ -114,7 +114,7 @@ func (b *backend) pathConfigWrite(
 		config.Protocol = data.Get("protocol").(string)
 	}
 
-	client, err := osc.NewClient(&config.Profile)
+	client, err := b.newClient(&config.Profile)
 	if err != nil {
 		return b.responseFromErr("validating plugin configuration", err)
 	}
@@ -127,10 +127,10 @@ func (b *backend) pathConfigWrite(
 
 	entry, err := logical.StorageEntryJSON(configStoragePath, config)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error creating plugin config storage entry: %w", err)
 	}
 	if err := req.Storage.Put(ctx, entry); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error saving plugin config: %w", err)
 	}
 
 	b.reset()
@@ -146,12 +146,13 @@ func (b *backend) pathConfigDelete(
 	b.lock.Lock()
 	defer b.lock.Unlock()
 
-	err := req.Storage.Delete(ctx, configStoragePath)
-	if err == nil {
-		b.reset()
+	if err := req.Storage.Delete(ctx, configStoragePath); err != nil {
+		return nil, fmt.Errorf("error deleting plugin config: %w", err)
 	}
 
-	return nil, err
+	b.reset()
+
+	return nil, nil
 }
 
 func pathConfig(b *backend) *framework.Path {
