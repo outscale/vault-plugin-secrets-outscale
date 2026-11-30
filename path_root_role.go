@@ -71,7 +71,7 @@ func pathRootRole(b *backend) []*framework.Path {
 func (b *backend) pathRootRolesList(ctx context.Context, req *logical.Request, d *framework.FieldData) (*logical.Response, error) {
 	entries, err := req.Storage.List(ctx, "root-role/")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error listing root roles: %w", err)
 	}
 
 	return logical.ListResponse(entries), nil
@@ -134,7 +134,7 @@ func (b *backend) pathRootRolesDelete(ctx context.Context, req *logical.Request,
 func setRootRole(ctx context.Context, s logical.Storage, name string, roleEntry *outscaleRootRoleEntry) error {
 	entry, err := logical.StorageEntryJSON("root-role/"+name, roleEntry)
 	if err != nil {
-		return err
+		return fmt.Errorf("error creating storage entry for root role %q: %w", name, err)
 	}
 
 	if entry == nil {
@@ -142,7 +142,7 @@ func setRootRole(ctx context.Context, s logical.Storage, name string, roleEntry 
 	}
 
 	if err := s.Put(ctx, entry); err != nil {
-		return err
+		return fmt.Errorf("error saving root role %q: %w", name, err)
 	}
 
 	return nil
@@ -155,7 +155,7 @@ func (b *backend) getRootRole(ctx context.Context, s logical.Storage, name strin
 
 	entry, err := s.Get(ctx, "root-role/"+name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error reading root role %q: %w", name, err)
 	}
 
 	if entry == nil {
@@ -165,7 +165,7 @@ func (b *backend) getRootRole(ctx context.Context, s logical.Storage, name strin
 	var role outscaleRootRoleEntry
 
 	if err := entry.DecodeJSON(&role); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error decoding root role %q: %w", name, err)
 	}
 	return &role, nil
 }

@@ -42,7 +42,7 @@ func (b *backend) getRole(
 
 	entry, err := s.Get(ctx, "roles/"+name)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error reading user role %q: %w", name, err)
 	}
 
 	if entry == nil {
@@ -52,7 +52,7 @@ func (b *backend) getRole(
 	var role outscaleRoleEntry
 
 	if err := entry.DecodeJSON(&role); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error decoding user role %q: %w", name, err)
 	}
 	return &role, nil
 }
@@ -84,7 +84,7 @@ func setRole(
 ) error {
 	entry, err := logical.StorageEntryJSON("roles/"+name, roleEntry)
 	if err != nil {
-		return err
+		return fmt.Errorf("error creating storage entry for user role %q: %w", name, err)
 	}
 
 	if entry == nil {
@@ -92,7 +92,7 @@ func setRole(
 	}
 
 	if err := s.Put(ctx, entry); err != nil {
-		return err
+		return fmt.Errorf("error saving user role %q: %w", name, err)
 	}
 
 	return nil
@@ -180,7 +180,7 @@ func (b *backend) pathRolesList(
 ) (*logical.Response, error) {
 	entries, err := req.Storage.List(ctx, "roles/")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error listing user roles: %w", err)
 	}
 
 	return logical.ListResponse(entries), nil

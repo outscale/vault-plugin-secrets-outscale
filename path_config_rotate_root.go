@@ -2,6 +2,7 @@ package outscalevault
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
@@ -65,24 +66,24 @@ func (b *backend) rotateRootCredentialLocked(ctx context.Context, req *logical.R
 		Tag: &tag,
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create a new plugin configuration access key: %w", err)
 	}
 
 	oldAccessKey := cfg.AccessKey
 	cfg.AccessKey = *createAkSk.AccessKey.AccessKeyId
 	cfg.SecretKey = *createAkSk.AccessKey.SecretKey
 
-	newClient, err := osc.NewClient(&cfg.Profile)
+	newClient, err := b.newClient(&cfg.Profile)
 	if err != nil {
 		return err
 	}
 
 	entry, err := logical.StorageEntryJSON(configStoragePath, cfg)
 	if err != nil {
-		return err
+		return fmt.Errorf("error creating plugin config storage entry: %w", err)
 	}
 	if err := req.Storage.Put(ctx, entry); err != nil {
-		return err
+		return fmt.Errorf("error saving plugin config: %w", err)
 	}
 
 	_, err = newClient.DeleteAccessKey(ctx, osc.DeleteAccessKeyRequest{
@@ -90,7 +91,9 @@ func (b *backend) rotateRootCredentialLocked(ctx context.Context, req *logical.R
 	})
 	if err != nil {
 		b.Logger().Warn(
-			pathConfigRotateRootPattern + ": failed to delete old plugin configuration access key (" + oldAccessKey + "). Error: " + err.Error(),
+			"failed to delete old plugin configuration access key",
+			"access_key", oldAccessKey,
+			"error", err,
 		)
 	}
 

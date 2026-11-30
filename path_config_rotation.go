@@ -2,6 +2,7 @@ package outscalevault
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/hashicorp/vault/sdk/framework"
@@ -60,13 +61,16 @@ func pathConfigRootRotation(b *backend) *framework.Path {
 
 func getRootRotationConfig(ctx context.Context, storage logical.Storage) (*rootRotationConfig, error) {
 	entry, err := storage.Get(ctx, rootRotationStoragePath)
-	if err != nil || entry == nil {
-		return nil, err
+	if err != nil {
+		return nil, fmt.Errorf("error reading root rotation config: %w", err)
+	}
+	if entry == nil {
+		return nil, nil
 	}
 
 	var config rootRotationConfig
 	if err := entry.DecodeJSON(&config); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error decoding root rotation config: %w", err)
 	}
 
 	return &config, nil
@@ -79,10 +83,14 @@ func putRootRotationConfig(
 ) error {
 	entry, err := logical.StorageEntryJSON(rootRotationStoragePath, config)
 	if err != nil {
-		return err
+		return fmt.Errorf("error creating root rotation config storage entry: %w", err)
 	}
 
-	return storage.Put(ctx, entry)
+	if err := storage.Put(ctx, entry); err != nil {
+		return fmt.Errorf("error saving root rotation config: %w", err)
+	}
+
+	return nil
 }
 
 func (b *backend) pathRootRotationConfigRead(
@@ -217,7 +225,7 @@ func (b *backend) periodicRootCredentialRotation(
 
 	err = b.rotateRootCredentialLocked(ctx, req)
 	if err != nil {
-		return err
+		return fmt.Errorf("error rotating plugin configuration access key: %w", err)
 	}
 
 	rotationConfig.NextRotation = time.Now().UTC().Add(time.Duration(rotationConfig.Period) * time.Second)
