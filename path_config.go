@@ -7,7 +7,8 @@ import (
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
-	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/goutils/sdk/ptr"
+	"github.com/outscale/osc-sdk-go/services/osc/v3"
 	"github.com/outscale/osc-sdk-go/v3/pkg/profile"
 )
 
@@ -56,8 +57,8 @@ func (b *backend) pathConfigRead(
 		Data: map[string]any{
 			"account_id":      config.AccountID,
 			"region":          config.Region,
-			"tls_skip_verify": config.TlsSkipVerify,
-			"endpoint":        config.Endpoints.API,
+			"tls_skip_verify": ptr.From(config.TlsSkipVerify),
+			"endpoint":        config.Endpoints[profile.OscServiceApi],
 			"protocol":        config.Protocol,
 		},
 	}, nil
@@ -71,50 +72,54 @@ func (b *backend) pathConfigWrite(
 	b.lock.Lock()
 	defer b.lock.Unlock()
 
-	config, err := getConfig(ctx, req.Storage)
-	if err != nil {
-		return nil, err
-	}
-
-	createOperation := (req.Operation == logical.CreateOperation)
+	opts := profile.Options{}
+	createOperation := req.Operation == logical.CreateOperation
 	if createOperation {
 		if err := data.ValidateStrict(); err != nil {
 			return logical.ErrorResponse("%v", err), nil
 		}
-	}
-
-	if config == nil {
-		if !createOperation {
+	} else {
+		stored, err := getConfig(ctx, req.Storage)
+		if err != nil {
+			return nil, err
+		}
+		if stored == nil {
 			return logical.ErrorResponse("config not found during update operation"), nil
 		}
-		config = new(configEntry)
+		opts.Overrides = stored.Fields
 	}
 
-	if access_key, ok := data.GetOk("access_key"); ok {
-		config.AccessKey = access_key.(string)
+	if accessKey, ok := data.GetOk("access_key"); ok {
+		opts.Overrides.AccessKey = accessKey.(string)
 	}
-
-	if secret_key, ok := data.GetOk("secret_key"); ok {
-		config.SecretKey = secret_key.(string)
+	if secretKey, ok := data.GetOk("secret_key"); ok {
+		opts.Overrides.SecretKey = secretKey.(string)
 	}
-
-	if tls_skip_verify, ok := data.GetOk("tls_skip_verify"); ok {
-		config.TlsSkipVerify = tls_skip_verify.(bool)
+	if skipVerify, ok := data.GetOk("tls_skip_verify"); ok {
+		opts.Overrides.TlsSkipVerify = new(skipVerify.(bool))
 	}
-
 	if endpoint, ok := data.GetOk("endpoint"); ok {
-		config.Endpoints.API = endpoint.(string)
+		if opts.Overrides.Endpoints == nil {
+			opts.Overrides.Endpoints = make(map[profile.OscService]string)
+		}
+		opts.Overrides.Endpoints[profile.OscServiceApi] = endpoint.(string)
 	}
-
-	// Because of defaults we need to check the value to ensure it does not get overridden on a partial write/update
 	if _, ok := data.GetOk("region"); ok || createOperation {
-		config.Region = data.Get("region").(string)
+		opts.Overrides.Region = data.Get("region").(string)
 	}
 	if _, ok := data.GetOk("protocol"); ok || createOperation {
-		config.Protocol = data.Get("protocol").(string)
+		opts.Overrides.Protocol = data.Get("protocol").(string)
 	}
 
-	client, err := b.newClient(&config.Profile)
+	sdkProfile, err := profile.NewWith(func(o *profile.Options) error {
+		o.Overrides = opts.Overrides
+		return nil
+	})
+	if err != nil {
+		return b.responseFromErr("validating plugin configuration", err)
+	}
+
+	client, err := b.newClient(sdkProfile)
 	if err != nil {
 		return b.responseFromErr("validating plugin configuration", err)
 	}
@@ -123,7 +128,11 @@ func (b *backend) pathConfigWrite(
 	if err != nil {
 		return b.responseFromErr("validating plugin configuration", err)
 	}
-	config.AccountID = *(*accounts.Accounts)[0].AccountId
+
+	config := &configEntry{
+		Profile:   *sdkProfile,
+		AccountID: *(*accounts.Accounts)[0].AccountId,
+	}
 
 	entry, err := logical.StorageEntryJSON(configStoragePath, config)
 	if err != nil {

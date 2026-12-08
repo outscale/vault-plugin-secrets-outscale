@@ -11,7 +11,7 @@ import (
 	dockerEnvironment "github.com/hashicorp/vault-testing-stepwise/environments/docker"
 	"github.com/hashicorp/vault/api"
 	"github.com/hashicorp/vault/sdk/helper/template"
-	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/osc-sdk-go/services/osc/v3"
 	"github.com/outscale/osc-sdk-go/v3/pkg/profile"
 	"github.com/stretchr/testify/require"
 )
@@ -20,12 +20,8 @@ func TestStepwise(t *testing.T) {
 	t.Parallel()
 	testAccPreCheck(t)
 
-	p := profile.Profile{
-		AccessKey: os.Getenv("OSC_ACCESS_KEY"),
-		SecretKey: os.Getenv("OSC_SECRET_KEY"),
-		Region:    os.Getenv("OSC_REGION"),
-		Protocol:  "https",
-	}
+	p, err := profile.New()
+	require.NoError(t, err)
 
 	envOptions := &stepwise.MountOptions{
 		RegistryName:    "outscale",
@@ -42,8 +38,8 @@ func TestStepwise(t *testing.T) {
 	stepwise.Run(t, stepwise.Case{
 		Environment: dockerEnvironment.NewEnvironment("outscale", envOptions),
 		Steps: []stepwise.Step{
-			testAccConfig(t, p),
-			testAccUserRole(t, roleName, p),
+			testAccConfig(t, *p),
+			testAccUserRole(t, roleName, *p),
 			testAccUserRoleRead(t, roleName),
 			testAccUserCredRead(t, roleName, accessKey, secretKey),
 			testAccRootRole(t, rootRoleName),
