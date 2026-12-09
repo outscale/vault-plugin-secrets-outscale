@@ -47,16 +47,19 @@ func (b *backend) rotateRootCredential(ctx context.Context, req *logical.Request
 	b.lock.Lock()
 	defer b.lock.Unlock()
 
-	return b.rotateRootCredentialLocked(ctx, req)
-}
-
-func (b *backend) rotateRootCredentialLocked(ctx context.Context, req *logical.Request) error {
 	cfg, err := getConfig(ctx, req.Storage)
 	if err != nil {
 		return err
 	}
+	if cfg == nil {
+		return errConfigNotSet
+	}
 
-	client, err := b.getClient(ctx, req.Storage)
+	return b.rotateRootCredentialLocked(ctx, req, cfg)
+}
+
+func (b *backend) rotateRootCredentialLocked(ctx context.Context, req *logical.Request, cfg *configEntry) error {
+	client, err := b.newClient(&cfg.Profile)
 	if err != nil {
 		return err
 	}
@@ -75,29 +78,36 @@ func (b *backend) rotateRootCredentialLocked(ctx context.Context, req *logical.R
 
 	newClient, err := b.newClient(&cfg.Profile)
 	if err != nil {
+		b.deleteAK(ctx, client, cfg.AccessKey)
 		return err
 	}
 
 	entry, err := logical.StorageEntryJSON(configStoragePath, cfg)
 	if err != nil {
+		b.deleteAK(ctx, client, cfg.AccessKey)
 		return fmt.Errorf("error creating plugin config storage entry: %w", err)
 	}
-	if err := req.Storage.Put(ctx, entry); err != nil {
-		return fmt.Errorf("error saving plugin config: %w", err)
-	}
-
-	_, err = newClient.DeleteAccessKey(ctx, osc.DeleteAccessKeyRequest{
-		AccessKeyId: oldAccessKey,
-	})
+	err = req.Storage.Put(ctx, entry)
 	if err != nil {
-		b.Logger().Warn(
-			"failed to delete old plugin configuration access key",
-			"access_key", oldAccessKey,
-			"error", err,
-		)
+		b.deleteAK(ctx, client, cfg.AccessKey)
+		return fmt.Errorf("error saving replacement root credential: %w", err)
 	}
 
+	b.deleteAK(ctx, newClient, oldAccessKey)
 	b.setClient(newClient)
 
 	return nil
+}
+
+func (b *backend) deleteAK(ctx context.Context, client *osc.Client, accessKey string) {
+	_, err := client.DeleteAccessKey(ctx, osc.DeleteAccessKeyRequest{
+		AccessKeyId: accessKey,
+	})
+	if err != nil {
+		b.Logger().Warn(
+			"failed to delete plugin configuration access key during rotation",
+			"access_key", accessKey,
+			"error", err,
+		)
+	}
 }

@@ -72,6 +72,11 @@ func (b *backend) pathConfigWrite(
 	b.lock.Lock()
 	defer b.lock.Unlock()
 
+	stored, err := getConfig(ctx, req.Storage)
+	if err != nil {
+		return nil, err
+	}
+
 	opts := profile.Options{}
 	createOperation := req.Operation == logical.CreateOperation
 	if createOperation {
@@ -79,10 +84,6 @@ func (b *backend) pathConfigWrite(
 			return logical.ErrorResponse("%v", err), nil
 		}
 	} else {
-		stored, err := getConfig(ctx, req.Storage)
-		if err != nil {
-			return nil, err
-		}
 		if stored == nil {
 			return logical.ErrorResponse("config not found during update operation"), nil
 		}
@@ -132,6 +133,18 @@ func (b *backend) pathConfigWrite(
 	config := &configEntry{
 		Profile:   *sdkProfile,
 		AccountID: *(*accounts.Accounts)[0].AccountId,
+	}
+
+	if stored == nil || stored.AccessKey != config.AccessKey {
+		rotationConfig, err := getRootRotationConfig(ctx, req.Storage)
+		if err != nil {
+			return nil, err
+		}
+
+		if rotationConfig != nil && rotationConfig.Enabled {
+			err := b.periodicRootCredentialRotationLocked(ctx, req, config, rotationConfig)
+			return b.responseFromErr("rotating the plugin configuration access key", err)
+		}
 	}
 
 	entry, err := logical.StorageEntryJSON(configStoragePath, config)
