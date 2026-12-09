@@ -14,7 +14,7 @@ const rootRotationStoragePath = "root-rotation-config"
 const (
 	rootRotationPeriodMin = 5 * time.Minute
 
-	pathConfigRotationHelpDesc = "Controls periodic rotation of the plugin configuration access key. The rotation period must be at least five minutes and defaults to 30 days."
+	pathConfigRotationHelpDesc = "Controls periodic rotation of the plugin configuration access key. The first rotation is due when enabled. The rotation period defaults to 30 days and must be at least five minutes."
 	pathConfigRotationHelpSyn  = "Configure automatic plugin configuration access key rotation."
 	pathConfigRotationPattern  = "config/rotation"
 )
@@ -147,7 +147,10 @@ func (b *backend) pathRootRotationConfigUpdate(
 	}
 
 	switch {
-	case enabled && (isCreate || !config.Enabled || config.Period != int64(period)):
+	case enabled && !config.Enabled:
+		// if enabling rotation, set default value so next periodic check rotates it
+		config.NextRotation = time.Time{}
+	case enabled && config.Period != int64(period) && !config.NextRotation.IsZero():
 		config.NextRotation = time.Now().UTC().Add(time.Duration(period) * time.Second)
 	case !enabled:
 		config.NextRotation = time.Time{}
@@ -156,9 +159,7 @@ func (b *backend) pathRootRotationConfigUpdate(
 	config.Enabled = enabled
 	config.Period = int64(period)
 
-	putErr := putRootRotationConfig(ctx, req.Storage, config)
-
-	return nil, putErr
+	return nil, putRootRotationConfig(ctx, req.Storage, config)
 }
 
 func (b *backend) pathRootRotationConfigDelete(
@@ -223,7 +224,11 @@ func (b *backend) periodicRootCredentialRotation(
 		return err
 	}
 
-	err = b.rotateRootCredentialLocked(ctx, req)
+	return b.periodicRootCredentialRotationLocked(ctx, req, config, rotationConfig)
+}
+
+func (b *backend) periodicRootCredentialRotationLocked(ctx context.Context, req *logical.Request, config *configEntry, rotationConfig *rootRotationConfig) error {
+	err := b.rotateRootCredentialLocked(ctx, req, config)
 	if err != nil {
 		return fmt.Errorf("error rotating plugin configuration access key: %w", err)
 	}
@@ -232,7 +237,7 @@ func (b *backend) periodicRootCredentialRotation(
 
 	err = putRootRotationConfig(ctx, req.Storage, rotationConfig)
 	if err != nil {
-		return err
+		return fmt.Errorf("root credential rotated but next rotation deadline was not saved: %w", err)
 	}
 
 	b.Logger().Debug(pathConfigRotationPattern + ": rotation succeeded")
