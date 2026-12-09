@@ -40,6 +40,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.1.1] - 2026-12-09
+
+## What's Changed
+### ✨ Added
+* 🔊 feat: inject logger into sdk by @jobs62 in https://github.com/outscale/vault-plugin-secrets-outscale/pull/47
+### 🐛 Fixed
+* 🐛 fix: rotate root config key on the next periodic check after enabling rotation by @ryohkhn in https://github.com/outscale/vault-plugin-secrets-outscale/pull/50
+### 📦 Dependency updates
+* ⬆ deps: bump to sdk-go@v3.0.0-rc.8 by @ryohkhn in https://github.com/outscale/vault-plugin-secrets-outscale/pull/49
+
 ## [0.1.0] - 2026-10-29
 
 ### 📝 Documentation
