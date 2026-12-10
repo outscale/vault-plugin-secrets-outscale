@@ -10,9 +10,9 @@ require (
 	github.com/hashicorp/vault/api v1.23.0
 	github.com/hashicorp/vault/sdk v0.26.0
 	github.com/moby/moby/client v0.6.0
-	github.com/outscale/goutils/sdk v0.0.12
+	github.com/outscale/goutils/sdk v0.0.14
 	github.com/outscale/osc-sdk-go/services/osc/v3 v3.0.0-rc.8
-	github.com/outscale/osc-sdk-go/v3 v3.0.0-rc.8
+	github.com/outscale/osc-sdk-go/v3 v3.0.0-rc.8.0.20261208133823-95f8f19b5842
 	github.com/stretchr/testify v1.12.1
 )
 
