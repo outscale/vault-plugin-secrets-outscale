@@ -19,6 +19,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: outscale/.github/gitleaks@2806dfed40e08ccd51bee7edcac524fd02a67f06 # v1.3.0
+      - uses: outscale/.github/gitleaks@b91220f78106379c55d823c50c99e491cbd693c9 # v1.5.3
         with:
           gitleaks-license: ${{ secrets.GITLEAKS_LICENSE }}
