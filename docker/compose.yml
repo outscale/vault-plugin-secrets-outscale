@@ -1,6 +1,6 @@
 services:
   vault:
-    image: hashicorp/vault:2.2.0@sha256:e0acd3c681bdf57f002d7214e5d050b876e1704678005c6b0406dd96a65be919
+    image: hashicorp/vault:2.2.3@sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f
     command: ["server", "-dev"]
     group_add:
       - "${DOCKER_GID:?}"
